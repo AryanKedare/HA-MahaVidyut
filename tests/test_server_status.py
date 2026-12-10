@@ -155,7 +155,6 @@ def india_measurement(*results):
         "type": "http",
         "target": "cportal.esami-mhcca.com",
         "measurementOptions": {
-            "protocol": "HTTPS",
             "request": {
                 "method": "GET",
                 "path": "/SmartMeterMHDashboardAPI/api/Dashboard/LatestIPData",
@@ -163,6 +162,17 @@ def india_measurement(*results):
         },
         "results": list(results),
     }
+
+
+@pytest.mark.parametrize("explicit_protocol", [True, False])
+def test_india_measurement_accepts_verified_https_with_omitted_default(
+    explicit_protocol,
+):
+    measurement = india_measurement(india_result())
+    if explicit_protocol:
+        measurement["measurementOptions"]["protocol"] = "HTTPS"
+    passed, _ = status.evaluate_india_measurement(measurement)
+    assert passed
 
 
 @pytest.mark.parametrize("code", [200, 302, 401, 403, 404, 500, 503])

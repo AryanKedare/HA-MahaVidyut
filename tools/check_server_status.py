@@ -34,7 +34,8 @@ def evaluate_india_measurement(measurement: dict) -> tuple[bool, str]:
         measurement.get("status") != "finished"
         or measurement.get("type") != "http"
         or measurement.get("target") != urlsplit(PROBE_URL).hostname
-        or options.get("protocol") != "HTTPS"
+        # Globalping omits the default HTTPS protocol from completed results.
+        or options.get("protocol", "HTTPS") != "HTTPS"
         or request.get("method") != "GET"
         or request.get("path") != urlsplit(PROBE_URL).path
     ):
