@@ -1,7 +1,7 @@
 # MahaVidyut for Home Assistant
 
 [![Tests](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/tests.yml/badge.svg)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/tests.yml)
-[![Primary server reachability from India](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml/badge.svg?branch=main)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml)
+[![Primary server reachability from India](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml/badge.svg?branch=main&v=india-probes)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml)
 [![GitHub issues](https://img.shields.io/github/issues/AryanKedare/HA-MahaVidyut.svg)](https://github.com/AryanKedare/HA-MahaVidyut/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
