@@ -1,7 +1,7 @@
 # MahaVidyut for Home Assistant
 
 [![Tests](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/tests.yml/badge.svg)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/tests.yml)
-[![Primary server connection](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml/badge.svg?branch=main)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml)
+[![Primary server reachability from India](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml/badge.svg?branch=main)](https://github.com/AryanKedare/HA-MahaVidyut/actions/workflows/server-status.yml)
 [![GitHub issues](https://img.shields.io/github/issues/AryanKedare/HA-MahaVidyut.svg)](https://github.com/AryanKedare/HA-MahaVidyut/issues)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -72,7 +72,9 @@ Optionally enable **Save password for automatic sign-in** during setup or throug
 
 Home Assistant needs internet access to the MahaVidyut service. Access tokens are stored locally. Your password is saved only when automatic sign-in is enabled; it is stored in the local configuration and may be included in backups.
 
-The server badge shows the latest API connection check for [cportal.esami-mhcca.com](https://cportal.esami-mhcca.com/), scheduled every 30 minutes without account credentials. Click it for the result and check time. Account sign-in and live-meter readings have separate availability.
+The server badge shows the latest reachability check for [cportal.esami-mhcca.com](https://cportal.esami-mhcca.com/) **from India**, where the service is accessible. GitHub-hosted runners outside India can time out even while the server is working. Every 30 minutes, the workflow requests up to three India-based [Globalping](https://globalping.io/) probes without account credentials. Click the badge for probe locations, the measurement link and check time.
+
+A verified HTTPS response from at least one India probe must reach the dashboard API route and return its expected `405 Method Not Allowed` with `Allow: POST`. This checks API route reachability; encrypted POST responses, account sign-in and live-meter readings have separate availability. If Globalping is unavailable or no India probe can confirm reachability, the check fails with the reason in its report. To run this check manually, use `python -m tools.check_server_status --from-india` from a checkout with the standalone dependencies installed. Omitting `--from-india` retains the direct encrypted API probe for use on an India connection.
 
 ## Troubleshooting
 
