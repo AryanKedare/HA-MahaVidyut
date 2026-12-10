@@ -38,7 +38,12 @@ def evaluate_india_measurement(measurement: dict) -> tuple[bool, str]:
         or request.get("method") != "GET"
         or request.get("path") != urlsplit(PROBE_URL).path
     ):
-        return False, "Unexpected India measurement response"
+        return False, (
+            "Unexpected India measurement response "
+            f"(status={measurement.get('status')}, type={measurement.get('type')}, "
+            f"target={measurement.get('target')}, protocol={options.get('protocol')}, "
+            f"method={request.get('method')}, path={request.get('path')})"
+        )
 
     outcomes = []
     passed = 0
