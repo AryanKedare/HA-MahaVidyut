@@ -300,6 +300,16 @@ async def test_unexpected_programming_error_is_not_hidden(coordinator, client):
         await coordinator._async_update_data()
 
 
+def reject_all(client):
+    for method in ENDPOINTS.values():
+        getattr(client, method).side_effect = MahaVidyutAuthenticationError("expired")
+
+
+def accept_all(client):
+    for method in ENDPOINTS.values():
+        getattr(client, method).side_effect = None
+
+
 @pytest.fixture
 def automatic(hass, client):
     coordinator = MahaVidyutDataCoordinator(
@@ -427,7 +437,7 @@ async def test_password_recovery_requires_explicit_opt_in_and_password_login(
 
 @pytest.mark.asyncio
 async def test_rejected_new_session_cannot_loop_logins(automatic, client):
-    client.async_get_latest.side_effect = MahaVidyutAuthenticationError("expired")
+    reject_all(client)
     with pytest.raises(ConfigEntryAuthFailed):
         await automatic._async_update_data()
     assert client.async_login.await_count == 1
@@ -598,3 +608,128 @@ async def test_first_refresh_with_expired_saved_token_recovers_using_real_client
     assert restarted.last_update_success
     assert session.logins == 1
     assert session.accepted == 12
+
+
+@pytest_asyncio.fixture
+async def polling(automatic, monkeypatch):
+    """A loaded, subscribed coordinator using Home Assistant's own refresh logic."""
+    entry = SimpleNamespace(
+        data={"access_token": "old-token"},
+        state=ConfigEntryState.LOADED,
+        async_start_reauth=MagicMock(),
+        pref_disable_polling=False,
+    )
+    automatic.config_entry = entry
+    monkeypatch.setattr(
+        automatic.hass,
+        "config_entries",
+        SimpleNamespace(
+            async_update_entry=lambda target, *, data: setattr(target, "data", data)
+        ),
+        raising=False,
+    )
+    automatic.schedule = MagicMock()
+    monkeypatch.setattr(automatic, "_schedule_refresh", automatic.schedule)
+    unsubscribe = automatic.async_add_listener(lambda: None)
+    await automatic.async_refresh()
+    assert automatic.last_update_success
+    automatic.schedule.reset_mock()
+    yield automatic
+    unsubscribe()
+
+
+@pytest.mark.asyncio
+async def test_session_expiring_every_day_never_needs_manual_sign_in(polling, client):
+    valid = {"token": "old-token"}
+
+    def endpoint(source):
+        async def respond(*args):
+            if polling.config_entry.data["access_token"] != valid["token"]:
+                raise MahaVidyutAuthenticationError("expired")
+            return {"source": source}
+
+        return respond
+
+    for source, method in ENDPOINTS.items():
+        getattr(client, method).side_effect = endpoint(source)
+
+    for day in range(1, 6):
+        valid["token"] = f"token-{day}"
+        client.async_login.return_value = MahaVidyutAccount(
+            "synthetic-consumer", f"token-{day}", 12, 1
+        )
+        for _poll in range(3):
+            await polling.async_refresh()
+            assert polling.last_update_success
+            assert set(polling.data) == set(ENDPOINTS)
+        assert client.async_login.await_count == day
+
+    polling.config_entry.async_start_reauth.assert_not_called()
+    assert polling.schedule.call_count == 15
+
+
+@pytest.mark.asyncio
+async def test_single_rejected_renewal_keeps_polling_and_recovers(polling, client):
+    reject_all(client)
+    client.async_login.side_effect = MahaVidyutAuthenticationError("busy")
+    await polling.async_refresh()
+    assert not polling.last_update_success
+    polling.schedule.assert_called_once()
+    polling.config_entry.async_start_reauth.assert_not_called()
+
+    client.async_login.side_effect = None
+    for source, method in ENDPOINTS.items():
+        getattr(client, method).side_effect = [
+            MahaVidyutAuthenticationError("expired"),
+            {"source": source},
+        ]
+    await polling.async_refresh()
+    assert polling.last_update_success
+    assert polling._renewal_rejections == 0
+    polling.config_entry.async_start_reauth.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("login_rejected", [True, False])
+async def test_repeated_renewal_rejection_requests_manual_sign_in(
+    polling, client, login_rejected
+):
+    """Cover a changed password and a login whose new session is never accepted."""
+    reject_all(client)
+    if login_rejected:
+        client.async_login.side_effect = MahaVidyutAuthenticationError("denied")
+    for _attempt in range(2):
+        await polling.async_refresh()
+    polling.config_entry.async_start_reauth.assert_not_called()
+    polling.schedule.reset_mock()
+
+    await polling.async_refresh()
+
+    polling.config_entry.async_start_reauth.assert_called_once()
+    polling.schedule.assert_not_called()
+    assert client.async_login.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_source_refusing_new_session_keeps_others_without_login_loop(
+    automatic, client
+):
+    client.async_get_live.side_effect = MahaVidyutAuthenticationError("refused")
+    for _poll in range(4):
+        result = await automatic._async_update_data()
+        assert set(result) == set(ENDPOINTS) - {"live"}
+    assert client.async_login.await_count == 1
+
+    # The refused source must not hide a later expiry of the whole session.
+    client.async_get_latest.side_effect = [
+        MahaVidyutAuthenticationError("expired"),
+        {"source": "latest"},
+    ]
+    result = await automatic._async_update_data()
+    assert set(result) == set(ENDPOINTS) - {"live"}
+    assert client.async_login.await_count == 2
+
+    accept_all(client)
+    result = await automatic._async_update_data()
+    assert set(result) == set(ENDPOINTS)
+    assert automatic._refused_sources == set()

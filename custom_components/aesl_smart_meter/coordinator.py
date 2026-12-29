@@ -27,6 +27,11 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Assistant stops polling after ConfigEntryAuthFailed until someone signs in
+# manually, so one refused renewal must not be treated as a changed password. Keep
+# this low: each attempt may be counted as a failed sign-in by the service.
+MAX_RENEWAL_REJECTIONS = 3
+
 
 class MahaVidyutDataCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     """Gather independent endpoint responses; tolerate optional endpoint failures."""
@@ -57,24 +62,43 @@ class MahaVidyutDataCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]
         )
         self._cache: dict[str, dict[str, Any]] = {}
         self._last_slow_success: dict[str, datetime] = {}
+        # Sources that refused even a newly issued session.
+        self._refused_sources: set[str] = set()
+        self._renewal_rejections = 0
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
-        """Recover an expired session once, when password storage was enabled."""
+        """Fetch readings, renewing an expired session when a password is stored."""
         try:
-            return await self._async_fetch_data()
+            results = await self._async_fetch_data()
         except MahaVidyutAuthenticationError as exc:
             if not self._password:
                 raise ConfigEntryAuthFailed(
-                    "MahaVidyut authentication expired"
+                    "MahaVidyut session expired and automatic sign-in is off"
                 ) from exc
+            results = await self._async_renew_session()
+        self._renewal_rejections = 0
+        return results
+
+    def _renewal_rejected(self) -> ConfigEntryAuthFailed | UpdateFailed:
+        """Retry a refused renewal at later polls before requesting manual sign-in."""
+        self._renewal_rejections += 1
+        # Setup retries use a new coordinator and short delays, which would repeat
+        # a wrong password indefinitely. Request manual sign-in immediately there.
+        if self.data is None or self._renewal_rejections >= MAX_RENEWAL_REJECTIONS:
+            return ConfigEntryAuthFailed("MahaVidyut automatic sign-in rejected")
+        return UpdateFailed(
+            "MahaVidyut automatic sign-in rejected "
+            f"({self._renewal_rejections} of {MAX_RENEWAL_REJECTIONS} attempts)"
+        )
+
+    async def _async_renew_session(self) -> dict[str, dict[str, Any]]:
+        """Sign in once with the stored password, then retry the readings once."""
 
         _LOGGER.debug("MahaVidyut session rejected; attempting automatic sign-in")
         try:
             account = await self.client.async_login(self.login_id, self._password)
         except MahaVidyutAuthenticationError as exc:
-            raise ConfigEntryAuthFailed(
-                "MahaVidyut automatic sign-in rejected"
-            ) from exc
+            raise self._renewal_rejected() from exc
         except MahaVidyutError as exc:
             raise UpdateFailed("Unable to renew the MahaVidyut session") from exc
 
@@ -96,11 +120,13 @@ class MahaVidyutDataCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]
                 },
             )
         try:
-            return await self._async_fetch_data()
+            return await self._async_fetch_data(renewed=True)
         except MahaVidyutAuthenticationError as exc:
-            raise ConfigEntryAuthFailed("MahaVidyut authentication expired") from exc
+            raise self._renewal_rejected() from exc
 
-    async def _async_fetch_data(self) -> dict[str, dict[str, Any]]:
+    async def _async_fetch_data(
+        self, *, renewed: bool = False
+    ) -> dict[str, dict[str, Any]]:
         results: dict[str, dict[str, Any]] = dict(self._cache)
         jobs = {
             "history": self.client.async_get_log_history(self.login_id),
@@ -131,10 +157,29 @@ class MahaVidyutDataCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]
         # Concurrent requests keep a failed optional endpoint from delaying
         # every other reading. Cancelling the refresh also cancels its requests.
         responses = await asyncio.gather(*jobs.values(), return_exceptions=True)
-        for name, response in zip(jobs, responses, strict=True):
-            if isinstance(response, MahaVidyutAuthenticationError):
-                _LOGGER.debug("MahaVidyut %s rejected the session", name)
-                raise response
+        rejections = {
+            name: response
+            for name, response in zip(jobs, responses, strict=True)
+            if isinstance(response, MahaVidyutAuthenticationError)
+        }
+        accepted = {
+            name
+            for name, response in zip(jobs, responses, strict=True)
+            if not isinstance(response, BaseException)
+        }
+        if rejections:
+            _LOGGER.debug(
+                "MahaVidyut session rejected by: %s", ", ".join(sorted(rejections))
+            )
+            # A source that refuses a new session while others accept it is
+            # unavailable for this account. Signing in again would not help.
+            expired = not renewed and bool(rejections.keys() - self._refused_sources)
+            if expired or not accepted:
+                raise next(iter(rejections.values()))
+        if renewed:
+            self._refused_sources = set(rejections)
+        else:
+            self._refused_sources -= accepted
 
         success = 0
         for name, response in zip(jobs, responses, strict=True):

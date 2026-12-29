@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4 — Automatic sign-in fixes
+
+- Select **Save password for automatic sign-in** by default during setup and when repairing an expired session. It can still be cleared, and Reconfigure keeps showing the current choice. SMS verification cannot be combined with it.
+- Retry a rejected automatic sign-in at the next two polls before requesting manual sign-in. Previously one rejection stopped polling until someone signed in.
+- Keep the remaining readings when only some sources reject a renewed session, instead of requesting manual sign-in.
+- Recognize rejected sessions when the service words the error differently from `Unauthorized`.
+
+**Existing installations:** upgrading alone cannot enable automatic sign-in if your password was never saved. After updating, open **Reconfigure** or the sign-in repair once and keep the option selected.
+
 ## 0.2.3 — Energy statistics correction
 
 - Change **Energy consumed today** from `measurement` to `total_increasing`, so Home Assistant can use the daily resetting counter in the Energy dashboard without a `last_reset` attribute.

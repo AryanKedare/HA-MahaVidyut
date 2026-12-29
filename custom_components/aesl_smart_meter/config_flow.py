@@ -39,7 +39,7 @@ CONF_OTP = "otp"
 
 
 class MahaVidyutSmartMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Store the session and, only on request, a password for automatic sign-in."""
+    """Store the session and, unless declined, a password for automatic sign-in."""
 
     VERSION = 2
     MINOR_VERSION = 2
@@ -48,7 +48,8 @@ class MahaVidyutSmartMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._login_id = ""
         self._password = ""
         self._use_otp = False
-        self._auto_reauth = False
+        # Sessions expire about daily, so offer automatic sign-in by default.
+        self._auto_reauth = True
         self._client: MahaVidyutClient | None = None
         self._account: MahaVidyutAccount | None = None
         self._reauth_entry = None
@@ -211,7 +212,9 @@ class MahaVidyutSmartMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_reauth(self, entry_data):
         self._reauth_entry = self._get_reauth_entry()
         self._use_otp = bool(entry_data.get(CONF_USE_OTP, False))
-        self._auto_reauth = bool(entry_data.get(CONF_AUTO_REAUTH, False))
+        # Preselect automatic sign-in: without it, this repair returns whenever the
+        # session expires. The form lets the user decline before it is saved.
+        self._auto_reauth = not self._use_otp
         return await self.async_step_user()
 
     async def async_step_reconfigure(self, user_input=None):

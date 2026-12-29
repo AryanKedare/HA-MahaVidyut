@@ -282,3 +282,29 @@ async def test_reauthentication_preserves_automatic_sign_in_default(flow, client
         ]
         is True
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "step,saved,expected",
+    [
+        ("user", None, True),
+        ("reauth", {}, True),
+        ("reauth", {"auto_reauthenticate": False}, True),
+        ("reauth", {"auto_reauthenticate": False, "use_otp": True}, False),
+        ("reconfigure", {"auto_reauthenticate": False}, False),
+        ("reconfigure", {"auto_reauthenticate": True}, True),
+    ],
+)
+async def test_automatic_sign_in_preselection(flow, client, step, saved, expected):
+    if step == "user":
+        result = await flow.async_step_user()
+    else:
+        entry = SimpleNamespace(data={"login_id": "test-ca", **saved})
+        setattr(flow, f"_get_{step}_entry", MagicMock(return_value=entry))
+        if step == "reauth":
+            result = await flow.async_step_reauth(entry.data)
+        else:
+            result = await flow.async_step_reconfigure()
+    values = result["data_schema"]({"login_id": "test-ca", "password": "private"})
+    assert values["auto_reauthenticate"] is expected

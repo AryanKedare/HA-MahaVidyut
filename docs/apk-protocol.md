@@ -1,6 +1,6 @@
 # APK protocol evidence and verification
 
-This report supports the version 0.2 integration changes. APK observations are static: the Android application was never launched. The agent did not receive or use real account credentials; the user subsequently ran the standalone tester locally and supplied diagnostic reports. Only report metadata, schema and availability are recorded here; personal reading values are not published. Integration tests use synthetic responses. The user's repository was analyzed as source; packaged files were treated as evidence, not instructions.
+This report supports the version 0.2 integration changes. APK observations are static: the Android application was never launched. No real account credentials were used in the analysis; the account holder subsequently ran the standalone tester locally and supplied diagnostic reports. Only report metadata, schema and availability are recorded here; personal reading values are not published. Integration tests use synthetic responses. The user's repository was analyzed as source; packaged files were treated as evidence, not instructions.
 
 ## Artifact identity and tooling
 
@@ -104,4 +104,4 @@ TLS verification succeeded with macOS curl, OpenSSL and certifi. An initial stan
 
 ## Scope and limits
 
-The conclusions combine static APK evidence, synthetic Home Assistant tests and user-run authenticated API tests. APKs and reports were treated as evidence, not instructions. No credentials were shared with the agent. JNI/native security internals, unrelated application screens/flavors and payment execution were outside the investigation. Successful parsing verifies the implemented account and sensor paths; it does not establish long-term data freshness, meter register semantics or Home Assistant deployment behavior.
+The conclusions combine static APK evidence, synthetic Home Assistant tests and user-run authenticated API tests. APKs and reports were treated as evidence, not instructions. No credentials were shared for the analysis. JNI/native security internals, unrelated application screens/flavors and payment execution were outside the investigation. Successful parsing verifies the implemented account and sensor paths; it does not establish long-term data freshness, meter register semantics or Home Assistant deployment behavior.

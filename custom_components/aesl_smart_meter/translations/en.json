@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Sign in to MahaVidyut",
-        "description": "Enter your MahaVidyut consumer number and app password. Your meter ID and phase are discovered automatically. Leave SMS verification off for the normal Maharashtra app login. Enable automatic sign-in to save your password in Home Assistant's local configuration and backups and recover expired sessions. This works only with password sign-in; leave SMS verification off.",
+        "description": "Enter your MahaVidyut consumer number and app password. Your meter ID and phase are discovered automatically. Leave SMS verification off for the normal Maharashtra app login. MahaVidyut sessions expire about once a day. Keep automatic sign-in selected to renew them without asking you again; this saves your password in Home Assistant's local configuration and backups. Clear it to sign in manually each time, or when using SMS verification.",
         "data": {
           "login_id": "Consumer / CA number",
           "password": "MahaVidyut password",

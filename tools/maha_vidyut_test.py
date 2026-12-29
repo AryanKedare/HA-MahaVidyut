@@ -35,7 +35,7 @@ from cryptography.hazmat.primitives.asymmetric import padding as asymmetric_padd
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 PROTOCOL_SOURCE_SHA256 = (
-    "f56cfca7030fc13d4a69ff30dd07ac1e260f0cc4db134939bc464e919ad09dcb"
+    "1209c031370df76bbd300ab644a0b8ee2703ea8a36281cefe46bad7d03c96819"
 )
 SENSOR_SOURCE_SHA256 = (
     "da572b56e7448668f609fd069d7c3e1bf36003bd8726ddc97a4a00cb9671cfd4"
@@ -154,6 +154,17 @@ def encrypt_request(body: Any, public_key_b64: str) -> str:
         raise MahaVidyutProtocolError("Invalid RSA public key") from exc
 
 
+def _is_unauthorized(error: Any) -> bool:
+    """Recognize a rejected session without depending on exact server wording."""
+    values = error.values() if isinstance(error, dict) else (error,)
+    text = " ".join(value for value in values if isinstance(value, str)).lower()
+    return (
+        "unauthori" in text
+        or "not authori" in text
+        or ("expired" in text and ("token" in text or "session" in text))
+    )
+
+
 def unwrap_response(encoded: str) -> dict[str, Any]:
     """Normalize {data, error} envelopes from the MahaVidyut API."""
     obj = decrypt_response(encoded)
@@ -161,7 +172,7 @@ def unwrap_response(encoded: str) -> dict[str, Any]:
         raise MahaVidyutProtocolError("Response was not a JSON object")
     error = obj.get("error")
     if error:
-        if isinstance(error, dict) and error.get("description") == "Unauthorized":
+        if _is_unauthorized(error):
             raise MahaVidyutAuthenticationError("MahaVidyut session expired")
         raise MahaVidyutApiError("Portal rejected request")
     data = obj.get("data")

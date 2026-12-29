@@ -251,6 +251,30 @@ def test_unauthorized_encrypted_response_triggers_reauthentication():
         api.unwrap_response(encoded)
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        "Unauthorized",
+        {"description": "unauthorised access"},
+        {"code": 7, "description": "User is not authorized"},
+        {"description": "Token has expired"},
+        {"description": None, "message": "Session expired"},
+    ],
+)
+def test_session_rejection_does_not_depend_on_exact_wording(error):
+    with pytest.raises(api.MahaVidyutAuthenticationError):
+        api.unwrap_response(encode_response({"data": None, "error": error}))
+
+
+@pytest.mark.parametrize(
+    "error",
+    ["Meter not found", {"description": "Bill period expired"}, {"code": 500}, True],
+)
+def test_other_portal_errors_are_not_session_rejections(error):
+    with pytest.raises(api.MahaVidyutApiError):
+        api.unwrap_response(encode_response({"data": None, "error": error}))
+
+
 @pytest.mark.asyncio
 async def test_data_cannot_be_queried_without_an_account_session():
     session = Session(Response({}))

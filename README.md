@@ -66,11 +66,11 @@ Restart Home Assistant after installing or updating. When upgrading, keep your e
 3. Enter your MahaVidyut consumer/CA number and app password.
 4. Leave **Use SMS verification** off for normal password sign-in and complete setup.
 
-Optionally enable **Save password for automatic sign-in** during setup or through **Reconfigure**.
+MahaVidyut sessions expire about once a day. Keep **Save password for automatic sign-in** selected so the integration signs in again by itself. If you set up the integration before version 0.2.4, this may be off: open the entry's menu, select **Reconfigure**, enter your password and turn it on.
 
 ## Cloud access and privacy
 
-Home Assistant needs internet access to the MahaVidyut service. Access tokens are stored locally. Your password is saved only when automatic sign-in is enabled; it is stored in the local configuration and may be included in backups.
+Home Assistant needs internet access to the MahaVidyut service. Access tokens are stored locally. Your password is saved only when automatic sign-in is selected, which is the default; it is stored without separate encryption in the local configuration and may be included in backups. Clear the option during setup or through **Reconfigure** to avoid saving it.
 
 The server badge shows the latest reachability check for [cportal.esami-mhcca.com](https://cportal.esami-mhcca.com/) **from India**, where the service is accessible. GitHub-hosted runners outside India can time out even while the server is working. Every 30 minutes, the workflow requests up to three India-based [Globalping](https://globalping.io/) probes without account credentials. Click the badge for probe locations, the measurement link and check time.
 
@@ -78,7 +78,7 @@ A verified HTTPS response from at least one India probe must reach the dashboard
 
 ## Troubleshooting
 
-Check that the MahaVidyut app works for the same account, then restart Home Assistant and sign in again if prompted.
+Check that the MahaVidyut app works for the same account, then restart Home Assistant and sign in again if prompted. If sign-in is requested about once a day, turn on **Save password for automatic sign-in** as described under [Configuration](#configuration).
 
 [Report an issue](https://github.com/AryanKedare/HA-MahaVidyut/issues) with your Home Assistant version, integration version and relevant logs with personal information removed.
 
